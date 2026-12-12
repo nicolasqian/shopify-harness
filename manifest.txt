@@ -7,3 +7,4 @@
 .agents/skills/shopify-page-review/SKILL.md
 .agents/skills/shopify-performance/SKILL.md
 .agents/skills/shopify-performance/references/measurement.md
+.agents/skills/shopify-performance/references/site-analysis.md
