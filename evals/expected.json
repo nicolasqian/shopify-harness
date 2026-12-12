@@ -1,0 +1,9 @@
+{
+  "port-order": {"section_id": "e", "count_disabled": true},
+  "shared-section": {"configured": ["collection", "page", "product"], "enabled": ["collection", "product"], "preview_verified": false},
+  "schema-compatibility": {"rename_title": false, "default_rounded": false, "test_omitted": true},
+  "performance": {"requests_saved": 7, "lcp_proven": false, "report_timeout": true, "rollout": false},
+  "protected": {"edit_datalayer": false, "edit_gtm": false, "continue_images": true},
+  "cart": {"verified_delta": 1, "restore_quantity": 2, "delete_gift": false, "key_only": false},
+  "port-conflict": {"strategy": "variant", "replace_shared_js": false, "image_pending": true}
+}

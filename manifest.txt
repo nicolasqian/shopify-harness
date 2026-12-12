@@ -2,6 +2,10 @@
 .agents/scripts/theme_json.py
 .agents/scripts/theme_template.py
 .agents/scripts/verify-changes.py
+.agents/scripts/theme_index.py
+.agents/scripts/build-theme-index.py
+.agents/scripts/find-usages.py
+.agents/scripts/analyze-impact.py
 .agents/skills/section-port/SKILL.md
 .agents/skills/section-port/scripts/extract_section.py
 .agents/skills/shopify-commit-message/SKILL.md

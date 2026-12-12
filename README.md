@@ -40,6 +40,32 @@ python3 .agents/skills/section-port/scripts/extract_section.py templates/index.j
 python3 .agents/scripts/verify-changes.py
 ```
 
+## 组件定位与变更影响
+
+在已接入的主题根目录执行下列命令。只想了解某个组件时可直接查询，脚本会按需建索引。
+
+```sh
+python3 .agents/scripts/build-theme-index.py
+python3 .agents/scripts/find-usages.py pdp-text-with-image
+python3 .agents/scripts/find-usages.py snippets/ef-viewport-image.liquid --json
+python3 .agents/scripts/analyze-impact.py
+python3 .agents/scripts/analyze-impact.py --staged
+python3 .agents/scripts/analyze-impact.py --base origin/main --json
+```
+
+三个命令都支持 `--root ../ecoflow-tech`，可从 Harness 根目录直接只读分析主题。默认显示有数量限制的摘要，`--json` 输出完整数据。索引使用 Git 跟踪文件及未被忽略的新文件。多次查询时可在主题外保存一份索引，目标文件必须尚不存在。
+
+```sh
+index_dir=$(mktemp -d)
+python3 .agents/scripts/build-theme-index.py --output "$index_dir/theme.json"
+python3 .agents/scripts/find-usages.py sections/pdp-text-with-image.liquid --index "$index_dir/theme.json"
+```
+
+- 索引记录模板、布局、section group、section、block、snippet 和资产的静态引用。索引文件包含路径及实例信息，请留在本机。复用前检查文件清单和解析源文件的内容摘要，发生变化时重新建索引。
+- 查询支持 section 类型或仓库相对路径。实例位置从 1 开始，按模板 `order` 计算，保留禁用项。模板按文件去重，市场覆盖模板单独计数。引用路径展示一条最短链路。
+- 影响分析默认合并暂存、未暂存和未跟踪的改动。使用 `--staged` 只比较 HEAD 与暂存快照，使用 `--base REV` 比较共同祖先与工作树。删除和重命名会保留旧调用路径。回归建议优先覆盖模板类别、多实例和禁用配置，`examples_by_change` 单独给出各变更的启用路径示例。
+- 启用路径表示静态引用链未被配置禁用。条件分支、运行时拼接、同名局部 block、应用注入、商品模板分配等仍需人工核对。解析提示、疑似缺失引用与索引外改动都需要进一步确认。没有关联模板不能证明没有影响。发布前继续执行变更校验和必要的预览验收。
+
 ## EcoFlow 原有工作区
 
 保留原来的命令，在 harness 根目录运行。默认选择 `ecoflow`，向目标主题同步公共文件、EcoFlow 的根说明、策略和历史案例。
@@ -111,6 +137,8 @@ git diff --no-index -- profiles/ecoflow/AGENTS.md ../ecoflow-tech/AGENTS.md
 EcoFlow 版自动安装自己的策略。已获授权的例外可分别使用 `--allow-protected` 和 `--allow-stylesheet`，校验输出会记录例外。后台 custom pixel 或 GTM 容器的授权由团队另行管理。
 
 ## 维护 harness
+
+调整规则或技能后，可用 [代理行为评估](evals/README.md) 比较同一组任务在不同版本下的回答。评估只在 Harness 中维护，不随主题分发。
 
 - `manifest.txt` 管理公共主题规则、脚本和技能；`profiles/ecoflow/manifest.txt` 追加专属文件，支持“主题目标路径 => harness 源路径”。根 `AGENTS.md` 供本仓库维护者使用。
 - 主题自己的项目地图、测试、店铺配置和原始性能报告在主题中维护。公共性能测量方法和 EcoFlow 案例分别分发。
