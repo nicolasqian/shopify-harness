@@ -1,5 +1,6 @@
 .agents/shopify-harness.md
 .agents/scripts/theme_json.py
+.agents/scripts/theme_template.py
 .agents/scripts/verify-changes.py
 .agents/skills/section-port/SKILL.md
 .agents/skills/section-port/scripts/extract_section.py

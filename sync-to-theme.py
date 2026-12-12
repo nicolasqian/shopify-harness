@@ -72,7 +72,7 @@ def git_names(theme, *args):
     return {os.fsdecode(name) for name in output.split(b"\0") if name}
 
 
-def sync(theme, dry_run, profile):
+def sync(theme, dry_run, profile, report=False):
     local = profile == "ecoflow"
     state_name = STATE if local else TEAM_STATE
     other_state = TEAM_STATE if local else STATE
@@ -115,6 +115,12 @@ def sync(theme, dry_run, profile):
                 pending.append((name, src, dst))
     if local and state_name not in safe:
         conflicts.append(f"{state_name}（已跟踪或未被忽略）")
+    if report:
+        status = ("blocked" if conflicts else "install" if not state.exists()
+                  else "update" if pending or current != previous else "current")
+        print(json.dumps(dict(status=status, pending=[name for name, _, _ in pending],
+                              conflicts=conflicts, baseline_changed=current != previous)))
+        return
     if conflicts:
         raise ValueError("同步已停止，请核对以下路径：\n" + "\n".join(conflicts))
     for name, src, dst in pending:
@@ -140,6 +146,7 @@ def main():
     parser.add_argument("--dry-run", action="store_true", help="仅检查并列出变化")
     parser.add_argument("--profile", choices=("ecoflow", "generic"), default="ecoflow",
                         help="ecoflow 使用已有的 Git 忽略约定（默认），generic 允许提交共享文件")
+    parser.add_argument("--json", action="store_true", help="只读预检并输出 JSON，冲突状态见 status 字段")
     args = parser.parse_args()
     theme = args.theme.resolve()
     top = subprocess.check_output(["git", "-C", str(theme), "rev-parse", "--show-toplevel"], text=True).strip()
@@ -148,7 +155,7 @@ def main():
     fd = os.open(theme, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sync(theme, args.dry_run, args.profile)
+        sync(theme, args.dry_run or args.json, args.profile, args.json)
     finally:
         os.close(fd)
 

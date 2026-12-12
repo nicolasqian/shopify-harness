@@ -6,6 +6,7 @@ import argparse
 from collections import Counter
 from contextlib import contextmanager
 from fnmatch import fnmatchcase
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -17,6 +18,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 import theme_json
+import theme_template
 
 POLICY = ".agents/shopify-harness-policy.json"
 THEME_DIRS = ("assets/", "blocks/", "config/", "layout/", "locales/", "sections/", "snippets/", "templates/")
@@ -61,8 +63,34 @@ def check_tree(root, files, args):
                 (tree / "node_modules").symlink_to(deps, target_is_directory=True)
         else:
             paths = tracked.intersection(files | {POLICY})
+            # For template edits materialize only tracked dependencies from the index.
+            # Deletions also need unchanged callers.
+            if any(f.startswith("sections/") and f.endswith(".liquid") and f not in tracked for f in files):
+                paths.update(f for f in tracked if theme_template.is_template(f))
             data = b"".join(os.fsencode(p) + b"\0" for p in sorted(paths))
             subprocess.run([*cmd, "-z", "--stdin"], cwd=root, input=data, check=True)
+            for rel in sorted(files & tracked):
+                if not theme_template.is_template(rel):
+                    continue
+                try:
+                    obj = theme_json.loads((tree / rel).read_text(encoding="utf-8"))
+                    parent = obj.get("parent") if isinstance(obj, dict) else None
+                    if isinstance(parent, str) and Path(parent).name == parent and parent.endswith(".json"):
+                        name = str(Path(rel).with_name(parent))
+                        if name in tracked and name not in paths:
+                            subprocess.run([*cmd, "--", name], cwd=root, check=True)
+                            paths.add(name)
+                    obj = theme_template.resolve_parent(tree, rel, obj)
+                except ValueError:
+                    continue  # Report invalid templates with the rest of the checks below.
+                sections = obj.get("sections")
+                if isinstance(sections, dict):
+                    names = {"sections/" + sec["type"] + ".liquid" for sec in sections.values()
+                             if isinstance(sec, dict) and isinstance(sec.get("type"), str)}
+                    missing = (names & tracked) - paths
+                    if missing:
+                        subprocess.run([*cmd, "--", *sorted(missing)], cwd=root, check=True)
+                        paths.update(missing)
         yield tree
 
 
@@ -73,7 +101,19 @@ def load_policy(root, tree):
         ignored = subprocess.run(["git", "check-ignore", "-q", "--", POLICY], cwd=root)
         if ignored.returncode == 0:
             path = root / POLICY
-    policy = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    local = root / ".tmp/shopify-harness-sync.json"
+    if local.exists() and not path.is_file():
+        raise ValueError(f"Missing EcoFlow policy {POLICY}. Check sync-to-theme.py --dry-run")
+    content = path.read_bytes() if path.exists() else b"{}"
+    if local.is_file():
+        baseline = json.loads(local.read_text(encoding="utf-8"))
+        if not isinstance(baseline, dict):
+            raise ValueError(f"Invalid sync baseline {local}")
+        # Older sync records may predate the policy entry.
+        expected = baseline.get(POLICY)
+        if POLICY in baseline and expected != hashlib.sha256(content).hexdigest():
+            raise ValueError(f"EcoFlow policy differs from sync baseline: {POLICY}. Check sync-to-theme.py --dry-run")
+    policy = json.loads(content.decode("utf-8"))
     if not isinstance(policy, dict) or set(policy) - {"protected_paths", "forbid_new_stylesheet"}:
         raise ValueError(f"Invalid policy keys in {POLICY}")
     patterns = policy.get("protected_paths", [])
@@ -82,6 +122,8 @@ def load_policy(root, tree):
     forbid = policy.get("forbid_new_stylesheet", False)
     if not isinstance(forbid, bool):
         raise ValueError(f"Expected a boolean for forbid_new_stylesheet in {POLICY}")
+    if local.exists() and not policy:
+        raise ValueError(f"Incomplete EcoFlow policy {POLICY}")
     return patterns, forbid
 
 
@@ -189,9 +231,15 @@ def verify(root, tree, files, args):
             json_count += 1
             parse = theme_json.loads if rel.startswith(JSONC_DIRS) else theme_json.strict_loads
             try:
-                parse(path.read_text(encoding="utf-8"))
+                data = parse(path.read_text(encoding="utf-8"))
             except ValueError as exc:
                 errors.append(f"Invalid JSON in {rel}: {exc}")
+            else:
+                if theme_template.is_template(rel):
+                    try:
+                        theme_template.validate(tree, rel, data)
+                    except ValueError as exc:
+                        errors.append(f"Invalid template {rel}: {exc}")
         if forbid_stylesheet and rel.endswith(".liquid") and rel.startswith(STYLESHEET_DIRS):
             style_count += 1
             tags = STYLESHEET.findall(path.read_text(encoding="utf-8"))
@@ -201,6 +249,10 @@ def verify(root, tree, files, args):
                     print("[WARN]", message)
                 else:
                     errors.append(message)
+    if any(f.startswith("sections/") and f.endswith(".liquid") and not (tree / f).is_file() for f in files):
+        options = ["--cached"] if args.staged else ["--cached", "--others", "--exclude-standard"]
+        templates = git_paths(root, "ls-files", *options, "-z", "--", "templates/*.json", "sections/*.json")
+        errors.extend(theme_template.deleted_references(tree, files, templates))
     for message in errors:
         print("[FAIL]", message, file=sys.stderr)
     tests = 0 if args.skip_tests else run_node_tests(tree)

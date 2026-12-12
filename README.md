@@ -51,6 +51,26 @@ python3 .agents/scripts/verify-changes.py
 
 此模式沿用主题忽略 `AGENTS.md`、`CLAUDE.md`、`.agents/` 和 `.tmp/` 的约定，拒绝改写已被 Git 跟踪或未被忽略的路径。基线仍在 `.tmp/shopify-harness-sync.json`，旧版基线可以继续使用。若这些文件只用于本地代理，沿用主题现有的 `.shopifyignore` 发布设置。
 
+## 批量查看本地接入状态
+
+在 Harness 根目录执行 `./check-themes.py`，默认扫描同级目录中包含 `.git` 和 `layout/theme.liquid` 的 `ecoflow-*` 工作区。也可直接指定一个或多个主题。
+
+```sh
+./check-themes.py --verbose ../ecoflow-tech ../ecoflow-uk
+./check-themes.py --json
+./check-themes.py --profile generic ../my-theme
+```
+
+检查器逐个调用 `sync-to-theme.py --dry-run --json`，只比较当前工作区的分发清单、主题文件和同步基线，不访问店铺。单主题的 `--json` 隐含只读预检，冲突记录在 `status` 和 `conflicts` 字段中。批量命令的退出码为 0 表示全部已同步，1 表示有主题待处理，2 表示参数错误或未找到主题。
+
+| 状态 | 处理方式 |
+|---|---|
+| 已同步 `current` | 文件和基线均匹配当前清单 |
+| 可首次安装 `install` | 没有基线，预检通过 |
+| 待更新 `update` | 核对待复制路径，也可能仅需刷新基线 |
+| 受阻 `blocked` | 用 `--verbose` 查看忽略规则、被跟踪路径或本地副本差异 |
+| 检查失败 `error` | 核对主题路径、安装模式、基线格式及 Git 错误 |
+
 ## 更新与冲突处理
 
 使用团队选定的 harness 版本，在同一模式下先运行 `--dry-run`，再正式同步。通用版把内容摘要和执行权限保存到可随仓库提交的 lock 文件，EcoFlow 版将其留在工作区。只读预览会检查整份清单。目标副本已被本地编辑或删除、首次接入时遇到不同内容，都会在复制前报告冲突。相同版本重复安装应显示需要复制 0 项。
@@ -72,6 +92,12 @@ git diff --no-index -- profiles/ecoflow/AGENTS.md ../ecoflow-tech/AGENTS.md
 | `--base origin/main` | 在本地比较当前工作树与目标分支的差异，以目标分支和 HEAD 的共同祖先为基准。运行前先获取目标分支及其历史。 |
 | `--theme-check` | 有主题文件或 Theme Check 配置变更时，以完整主题运行 Shopify CLI。报告变更文件上的诊断；若未改文件报错，按需对照 Git 基线，保留未改调用方上的新增错误，汇总历史错误。CLI 执行异常会使校验失败。 |
 | `--skip-tests` | 跳过主题根 `tests/` 下的 `*.test.js`、`*.test.cjs`、`*.test.mjs`。其他测试入口由主题团队维护。 |
+
+变更的 JSON 模板和 section group 会检查 `order`、嵌套 `block_order` 与实例 ID 的对应关系，包括重复、遗漏和无效引用。静态 block 不参与排序。市场模板先合并同目录的单层父模板。删除或重命名 section 文件时，校验器还会查找未修改模板中残留的引用。
+
+校验器检查 section 文件是否存在，允许 Shopify 自动提供的 [apps](https://shopify.dev/docs/storefronts/themes/architecture/blocks/app-blocks) 和 [_blocks](https://shopify.dev/docs/storefronts/themes/architecture/blocks/ai-generated-theme-blocks) 包装区块。能读取 section schema 时，检查直接子 block 类型声明，遇到历史遗留的 section 设置键只发出警告。检查不覆盖所有设置值、动态主题 block 和店铺端 App 的可用性。
+
+存在 EcoFlow 本地同步基线时，策略文件缺失或为空会阻断校验。基线已记录策略摘要时还会检查内容是否一致。旧基线没有该条目时仍可读取有效策略。遇到冲突先检查本地修改和同步预览，例外参数只适用于具体变更，无法跳过策略完整性检查。
 
 通用版默认采用目标主题的样式组织方式。需要保护特定路径或限制新增 Liquid stylesheet 标签的团队，可以在主题根目录维护 `.agents/shopify-harness-policy.json`。通用安装器把该文件留给团队。两个可选字段及格式如下；路径按仓库相对路径匹配，忽略大小写。
 
