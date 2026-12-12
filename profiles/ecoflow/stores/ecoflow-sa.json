@@ -1,0 +1,11 @@
+{
+  "store": "ecoflow-sa",
+  "entrypoints": [
+    "snippets/home-lcp-image-preload-resolver.liquid"
+  ],
+  "extra_variants": {
+    "pdp slideshow": [
+      "pdp-slideshow-utb"
+    ]
+  }
+}

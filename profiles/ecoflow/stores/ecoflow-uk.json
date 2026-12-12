@@ -1,0 +1,8 @@
+{
+  "store": "ecoflow-uk",
+  "market": "UK",
+  "entrypoints": [
+    "templates/page.m10-stories.json",
+    "sections/story-slider-v2.liquid"
+  ]
+}

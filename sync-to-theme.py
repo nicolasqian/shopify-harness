@@ -13,6 +13,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 STATE = ".tmp/shopify-harness-sync.json"
 TEAM_STATE = ".agents/shopify-harness.lock.json"
+STORE = ".agents/shopify-harness-store.json"
+STORES = "profiles/ecoflow/stores"
 
 
 def checked_path(base, name):
@@ -72,7 +74,37 @@ def git_names(theme, *args):
     return {os.fsdecode(name) for name in output.split(b"\0") if name}
 
 
-def sync(theme, dry_run, profile, report=False):
+def select_store(theme, requested, previous):
+    choices = {p.stem for p in (ROOT / STORES).glob("*.json")}
+    name = requested or (theme.name if theme.name in choices else None)
+    if name is None:
+        # Preserve an explicit selection in a custom checkout on subsequent upgrades.
+        installed = checked_path(theme, STORE)
+        if previous.get(STORE) and fingerprint(installed) == previous[STORE]:
+            record = json.loads(installed.read_text(encoding="utf-8"))
+            if not isinstance(record, dict) or not isinstance(record.get("store"), str):
+                raise ValueError(f"站点配置格式异常 {installed}")
+            name = record["store"]
+        else:
+            name = "default"
+    if name not in choices:
+        raise ValueError(f"未知 EcoFlow 站点 {name}，可选 {', '.join(sorted(choices))}")
+    source = checked_path(ROOT, f"{STORES}/{name}.json")
+    config = json.loads(source.read_text(encoding="utf-8"))
+    if not isinstance(config, dict) or config.get("store") != name:
+        raise ValueError(f"站点标识与文件名不一致 {source}")
+    variants = config.get("extra_variants", {})
+    aliases = json.loads((ROOT / "profiles/ecoflow/section-aliases.json").read_text(encoding="utf-8"))
+    if not isinstance(variants, dict) or not all(
+        label in aliases and isinstance(items, list) and items
+        and all(isinstance(t, str) and t and Path(t).name == t for t in items)
+        for label, items in variants.items()
+    ):
+        raise ValueError(f"组件变体配置异常 {source}")
+    return name, source
+
+
+def sync(theme, dry_run, profile, report=False, store=None):
     local = profile == "ecoflow"
     state_name = STATE if local else TEAM_STATE
     other_state = TEAM_STATE if local else STATE
@@ -84,6 +116,9 @@ def sync(theme, dry_run, profile, report=False):
         raise ValueError(f"同步记录格式异常 {state}")
     sources = sources_for(profile)
     if local:
+        store, sources[STORE] = select_store(theme, store, previous)
+        if not report:
+            print(f"EcoFlow 站点配置 {store}")
         # check-ignore 同时排除已跟踪文件，沿用 EcoFlow 各分支的忽略范围。
         ignored = subprocess.run(
             ["git", "-C", str(theme), "check-ignore", "-z", "--stdin"],
@@ -118,7 +153,7 @@ def sync(theme, dry_run, profile, report=False):
     if report:
         status = ("blocked" if conflicts else "install" if not state.exists()
                   else "update" if pending or current != previous else "current")
-        print(json.dumps(dict(status=status, pending=[name for name, _, _ in pending],
+        print(json.dumps(dict(status=status, store=store, pending=[name for name, _, _ in pending],
                               conflicts=conflicts, baseline_changed=current != previous)))
         return
     if conflicts:
@@ -147,7 +182,10 @@ def main():
     parser.add_argument("--profile", choices=("ecoflow", "generic"), default="ecoflow",
                         help="ecoflow 使用已有的 Git 忽略约定（默认），generic 允许提交共享文件")
     parser.add_argument("--json", action="store_true", help="只读预检并输出 JSON，冲突状态见 status 字段")
+    parser.add_argument("--store", help="本地 EcoFlow 站点配置名，默认按主题目录选择")
     args = parser.parse_args()
+    if args.store is not None and (args.profile != "ecoflow" or not args.store):
+        parser.error("--store 仅适用于 EcoFlow 且不能为空")
     theme = args.theme.resolve()
     top = subprocess.check_output(["git", "-C", str(theme), "rev-parse", "--show-toplevel"], text=True).strip()
     if Path(top).resolve() != theme or not (theme / "layout/theme.liquid").is_file():
@@ -155,7 +193,7 @@ def main():
     fd = os.open(theme, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sync(theme, args.dry_run or args.json, args.profile, args.json)
+        sync(theme, args.dry_run or args.json, args.profile, args.json, args.store)
     finally:
         os.close(fd)
 

@@ -1,0 +1,19 @@
+{
+  "store": "ecoflow-japan",
+  "entrypoints": [
+    "snippets/is-home-lcp-slideshow.liquid",
+    "snippets/home-lcp-preload-links.liquid"
+  ],
+  "extra_variants": {
+    "pdp slideshow": [
+      "pdp-slideshow-alter-v2",
+      "pdp-slideshow-gen4",
+      "pdp-slideshow-stacked",
+      "pdp-slideshow-stacked-v2",
+      "pdp-slideshow-with-link"
+    ],
+    "pdp text with image": [
+      "pdp-text-with-image-form-builder"
+    ]
+  }
+}

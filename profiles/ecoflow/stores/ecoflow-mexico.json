@@ -1,0 +1,16 @@
+{
+  "store": "ecoflow-mexico",
+  "extra_variants": {
+    "pdp slideshow": [
+      "pdp-slideshow-new-d3m",
+      "pdp-slideshow-new-d3mp",
+      "pdp-slideshow-new-d3u"
+    ],
+    "pdp text with image": [
+      "pdp-text-with-image-d3m",
+      "pdp-text-with-image-d3meb",
+      "pdp-text-with-image-d3mp",
+      "pdp-text-with-image-d3u"
+    ]
+  }
+}

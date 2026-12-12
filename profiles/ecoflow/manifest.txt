@@ -3,3 +3,10 @@ CLAUDE.md
 .agents/shopify-harness-policy.json => profiles/ecoflow/policy.json
 .agents/skills/section-port/section-aliases.json => profiles/ecoflow/section-aliases.json
 .agents/skills/shopify-performance/references/ecoflow-lessons.md => profiles/ecoflow/ecoflow-lessons.md
+.agents/shopify-harness-store.json => profiles/ecoflow/stores/default.json
+.agents/skills/shopify-performance/references/lessons/first-paint.md => profiles/ecoflow/lessons/first-paint.md
+.agents/skills/shopify-performance/references/lessons/gallery.md => profiles/ecoflow/lessons/gallery.md
+.agents/skills/shopify-performance/references/lessons/commerce.md => profiles/ecoflow/lessons/commerce.md
+.agents/skills/shopify-performance/references/lessons/sampling.md => profiles/ecoflow/lessons/sampling.md
+.agents/skills/shopify-performance/references/lessons/release.md => profiles/ecoflow/lessons/release.md
+.agents/skills/shopify-performance/references/lessons/handoff.md => profiles/ecoflow/lessons/handoff.md

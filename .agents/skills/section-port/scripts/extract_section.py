@@ -61,7 +61,18 @@ def profile_types(label, include_variants):
     aliases = read_object(aliases_path).get(label.strip().casefold(), []) if aliases_path.is_file() else []
     if not isinstance(aliases, list) or not all(isinstance(a, str) for a in aliases):
         raise ValueError(f"{aliases_path}: expected a list of types for {label!r}")
-    return aliases if include_variants else aliases[:1]
+    if not include_variants or not aliases:
+        return aliases[:1]
+    store = Path(__file__).resolve().parents[3] / "shopify-harness-store.json"
+    if not store.is_file():
+        return aliases
+    variants = read_object(store).get("extra_variants", {})
+    if not isinstance(variants, dict):
+        raise ValueError(f"{store}: expected extra_variants to be an object")
+    extra = variants.get(label.strip().casefold(), [])
+    if not isinstance(extra, list) or not all(isinstance(t, str) and t for t in extra):
+        raise ValueError(f"{store}: invalid variants for {label!r}")
+    return list(dict.fromkeys(aliases + extra))
 
 
 def matched_by_label(data, root, label):

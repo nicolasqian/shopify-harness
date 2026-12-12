@@ -9,7 +9,7 @@ description: 在 Shopify 主题仓库之间搬运指定 section，连同模板�
 
 ## 流程
 
-1. **定位实例**：确认源/目标仓库、模板和组件；按源模板 `order` 找到对应 section ID（包括 disabled）。有多个候选且无法确定时，列出名称与位置，请用户选定。需要时可用 `scripts/extract_section.py --help` 查看提取方式。
+1. **定位实例**：确认源/目标仓库、模板和组件；按源模板 `order` 找到对应 section ID（包括 disabled）。有多个候选且无法确定时，列出名称与位置，请用户选定。按别名查询未命中时，可用 `--include-variants --list` 核对同组变体。扩大范围后重新核实 ID，避免把原序号套到另一组实例上。参见 `scripts/extract_section.py --help`。
 2. **比较目标**：从实例和 schema 递归追踪 Liquid `content_for 'blocks'` 对应的 `blocks/*.liquid`、snippet、翻译键和资产，核对目标店可用的 app blocks；对目标同名文件及可复用实现做 diff，并查找它们在目标主题中的引用。按下表选择处理方式。
 3. **最小落地**：复制该实例的配置和必要代码，保留目标模板的其他内容。外置样式或脚本只迁入实际依赖部分；跨组件联动需确认相关 ID 和事件在目标页面有效。
 4. **验证与交付**：检查 JSON/Liquid、依赖引用和 diff；有预览链接时验证桌面、移动端及交互。动态组件还要验证主题编辑器重新加载 section 后的初始化和事件解绑。执行结束后，逐项列出实际动作（如新增、复用、补齐、覆盖、跳过），注明涉及的文件或配置及原因；报告 Theme Editor 名称、section ID、验证结果和待处理项，不把计划或未完成事项列为已执行。

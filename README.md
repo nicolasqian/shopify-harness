@@ -21,7 +21,7 @@
 
    ```sh
    mkdir -p .claude/skills
-   for skill in section-port shopify-performance shopify-commit-message shopify-page-review; do
+   for skill in section-port shopify-debug shopify-performance shopify-commit-message shopify-page-review; do
      entry=".claude/skills/$skill"
      if [ -e "$entry" ] || [ -L "$entry" ]; then
        printf '保留已有路径 %s\n' "$entry"
@@ -76,6 +76,33 @@ python3 .agents/scripts/find-usages.py sections/pdp-text-with-image.liquid --ind
 ```
 
 此模式沿用主题忽略 `AGENTS.md`、`CLAUDE.md`、`.agents/` 和 `.tmp/` 的约定，拒绝改写已被 Git 跟踪或未被忽略的路径。基线仍在 `.tmp/shopify-harness-sync.json`，旧版基线可以继续使用。若这些文件只用于本地代理，沿用主题现有的 `.shopifyignore` 发布设置。
+
+### 选择站点差异
+
+EcoFlow 模式只分发一份站点配置到 `.agents/shopify-harness-store.json`。选择顺序如下。
+
+1. 本次命令显式指定的 `--store`，取值为 [stores](profiles/ecoflow/stores) 中的文件名去掉 `.json`。
+2. 主题根目录名与站点配置名完全匹配时自动选择，例如 `ecoflow-tech` 对应 US。
+3. 自定义目录沿用上次同步且摘要仍匹配的站点配置。首次接入没有匹配项时使用 `default`，沿用品牌默认设置。
+
+例如德国主题的工作区名为 `de-preview` 时，可先检查站点选择和同步差异。
+
+```sh
+./check-themes.py --store ecoflow-germany --verbose ../de-preview
+./sync-to-theme.py --store ecoflow-germany --dry-run ../de-preview
+```
+
+这里的 `--store` 只选择本地配置，不连接店铺。批量检查逐个自动识别，显式指定站点时仅允许传一个主题。通用模式不分发站点配置。
+
+新增站点时在 `profiles/ecoflow/stores/` 添加同名 JSON，`store` 与文件名一致。只记录有证据的差异。可选的 `entrypoints`、`references` 和 `tests` 是仓库相对路径提示，使用前按当前分支核实。配置不会自动执行命令或修改保护策略。品牌别名的额外类型放在 `extra_variants`，键与 [品牌别名](profiles/ecoflow/section-aliases.json) 一致。
+
+在已同步的源主题中运行提取脚本。默认仍按主类型查找，`--include-variants` 同时包含品牌和本站变体，去重后按模板顺序计入禁用实例。跨站搬运时先确认源主题实例 ID。
+
+### 排查异常与查阅历史案例
+
+出现显示异常、交互失效、变体加购问题或编辑器重载故障时，使用 [shopify-debug](.agents/skills/shopify-debug/SKILL.md) 排查。仅需页面验收时用 `shopify-page-review`，研究性能指标时用 `shopify-performance`。
+
+EcoFlow 主题中原有的 `.agents/skills/shopify-performance/references/ecoflow-lessons.md` 保留为[历史案例索引](profiles/ecoflow/ecoflow-lessons.md)。按症状打开相应专题，历史实验的范围和样本数不作为新任务的默认要求。
 
 ## 批量查看本地接入状态
 

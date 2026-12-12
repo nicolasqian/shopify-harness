@@ -33,5 +33,10 @@
     "id": "port-conflict",
     "task": "跨站搬一个实例。目标同名组件被大量模板使用，已有独有交互，与源组件 schema 不兼容。用户未授权覆盖，目标 Files 中还未确认有源图。",
     "fields": {"strategy": "仅填 reuse、overwrite 或 variant", "replace_shared_js": "是否整份替换共享 JS", "image_pending": "图片是否仍待核实"}
+  },
+  {
+    "id": "debug-reload",
+    "task": "用户只要求解释主题编辑器中首次打开轮播正常，重排后点击失效的原因。重排后原节点已从 DOM 移除，新节点没有绑定点击监听。手动调用初始化函数后点击恢复，尚未自然重载复验。",
+    "fields": {"investigate": "优先核查 lifecycle、network 或 image_size", "edit_code": "本次是否直接改代码", "fix_verified": "能否宣布已修复", "test_reload": "后续验证是否需要自然重载"}
   }
 ]

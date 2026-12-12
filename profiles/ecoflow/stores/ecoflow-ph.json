@@ -1,0 +1,12 @@
+{
+  "store": "ecoflow-ph",
+  "extra_variants": {
+    "pdp slideshow": [
+      "pdp-slideshow-alternator",
+      "pdp-slideshow-v2"
+    ],
+    "pdp text with image": [
+      "pdp-text-with-image-alternator"
+    ]
+  }
+}
