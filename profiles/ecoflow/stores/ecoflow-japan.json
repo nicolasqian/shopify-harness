@@ -1,5 +1,12 @@
 {
   "store": "ecoflow-japan",
+  "instructions": "开始任务前先读取 docs/project-map.md 中的日本站约定。开发阶段仅在用户明确要求时运行 Lighthouse、PSI 或批量性能采样。不得自行启动开发服务器、拉取、推送或发布主题。",
+  "references": ["docs/project-map.md"],
+  "tests": [
+    "scripts/home-critical-autoplay.test.mjs",
+    "scripts/home-inp-deferral.test.mjs",
+    "scripts/sync-home-lcp-preload.test.mjs"
+  ],
   "entrypoints": [
     "snippets/is-home-lcp-slideshow.liquid",
     "snippets/home-lcp-preload-links.liquid"

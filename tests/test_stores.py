@@ -42,6 +42,20 @@ class StoreTests(ThemeRepo):
         self.assertIn("id=local", result)
         self.assertIn("disabled=True", result)
 
+    def test_netherland_uses_brand_slideshow_variants(self):
+        self.cli(SYNC, "--store", "ecoflow-netherland", str(self.root))
+        self.assertEqual(json.loads((self.root / STORE).read_text())["store"], "ecoflow-netherland")
+        template = self.root / "templates/product.json"
+        variants = ["pdp-slideshow", "pdp-slideshow-new", "pdp-slideshow-alter"]
+        types = variants + ["pdp-slideshow-v2"]
+        template.write_text(json.dumps({
+            "sections": {name: {"type": name} for name in types}, "order": types,
+        }))
+        result = self.cli(self.root / EXTRACT, str(template), "--editor-name", "PDP Slideshow",
+                          "--list", "--include-variants")
+        self.assertIn("count=3", result)
+        self.assertNotIn("id=pdp-slideshow-v2", result)
+
     def test_custom_checkout_upgrade_switch_and_conflict(self):
         self.cli(SYNC, "--store", "ecoflow-japan", str(self.root))
         self.assertIn("需要复制 0 项", self.cli(SYNC, str(self.root)))
