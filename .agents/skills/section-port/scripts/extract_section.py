@@ -15,6 +15,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
 import theme_json
+from theme_template import resolve_parent
 
 SCHEMA_RE = re.compile(r"\{%-?\s*schema\s*-?%\}(.*?)\{%-?\s*endschema\s*-?%\}", re.S)
 
@@ -149,6 +150,7 @@ def main() -> int:
         action="store_true",
         help="Include additional type aliases supplied by the installed theme profile.",
     )
+    parser.add_argument("--raw", action="store_true", help="Only inspect explicit overrides")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--nth", type=int, help="1-based index including disabled")
     parser.add_argument("--dump", action="store_true", help="Print the nth section JSON")
@@ -157,6 +159,8 @@ def main() -> int:
     if not (args.editor_name or args.type):
         parser.error("provide --editor-name or --type")
     data = read_object(args.template)
+    if not args.raw and "parent" in data:
+        data = resolve_parent(args.template.parent, args.template.name, data)
     types = [args.type] if args.type else profile_types(args.editor_name, args.include_variants)
     if types:
         ids = matched_ids(data, types)

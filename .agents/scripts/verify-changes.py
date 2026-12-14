@@ -52,7 +52,8 @@ def check_tree(root, files, args):
         yield root
         return
     tracked = git_paths(root, "ls-files", "--cached", "-z")
-    needs_context = args.theme_check or (not args.skip_tests and any(TEST_NAME.match(f) for f in tracked))
+    section_change = any(f.startswith("sections/") and f.endswith(".liquid") for f in files)
+    needs_context = section_change or args.theme_check or (not args.skip_tests and any(TEST_NAME.match(f) for f in tracked))
     with tempfile.TemporaryDirectory(prefix="shopify-harness-index-") as directory:
         tree = Path(directory).resolve()
         cmd = ["git", "checkout-index", "--ignore-skip-worktree-bits", "--prefix=" + str(tree) + "/"]
@@ -62,7 +63,7 @@ def check_tree(root, files, args):
             if deps.is_dir() and not (tree / "node_modules").exists():
                 (tree / "node_modules").symlink_to(deps, target_is_directory=True)
         else:
-            paths = tracked.intersection(files | {POLICY})
+            paths = tracked.intersection(files | {POLICY, ".agents/shopify-harness.lock.json"})
             # For template edits materialize only tracked dependencies from the index.
             # Deletions also need unchanged callers.
             if any(f.startswith("sections/") and f.endswith(".liquid") and f not in tracked for f in files):
@@ -102,6 +103,12 @@ def load_policy(root, tree):
         if ignored.returncode == 0:
             path = root / POLICY
     local = root / ".tmp/shopify-harness-sync.json"
+    team = ".agents/shopify-harness.lock.json"
+    if not local.exists():
+        for candidate in (tree / team, root / team):
+            if candidate.is_file() and POLICY in json.loads(candidate.read_text(encoding="utf-8")):
+                local = candidate
+                break
     if local.exists() and not path.is_file():
         raise ValueError(f"Missing EcoFlow policy {POLICY}. Check sync-to-theme.py --dry-run")
     content = path.read_bytes() if path.exists() else b"{}"
@@ -212,6 +219,70 @@ def run_theme_check(root, tree, files, revision):
         raise ValueError(f"Theme Check reported {len(errors)} relevant error(s)")
 
 
+def schema_regressions(root, tree, files, revision):
+    """Compare old and new contracts against the same unchanged instances."""
+    changes = {}
+    for name in sorted(files):
+        if not name.startswith("sections/") or not name.endswith(".liquid") or not (tree / name).is_file():
+            continue
+        old = subprocess.run(["git", "show", revision + ":" + name], cwd=root, capture_output=True)
+        if old.returncode:
+            continue
+        before = theme_template.SCHEMA.search(old.stdout.decode("utf-8", errors="replace"))
+        after = theme_template.SCHEMA.search((tree / name).read_text(encoding="utf-8"))
+        if not before or (after and before[1] == after[1]):
+            continue
+        try:
+            previous = theme_json.loads(before[1])
+        except ValueError:
+            continue
+        current = theme_template.read_schema(tree / name) or {}
+        if not isinstance(previous, dict):
+            continue
+
+        def contract(schema):
+            blocks = {b.get("type") for b in schema.get("blocks", []) if isinstance(b, dict)}
+            settings = {s["id"]: (s.get("type"), s.get("default")) for s in schema.get("settings", [])
+                        if isinstance(s, dict) and isinstance(s.get("id"), str)}
+            return blocks, settings
+
+        original, settings = contract(previous)
+        allowed, updated = contract(current)
+        removed = original - allowed
+        changed = {k for k in settings if settings[k] != updated.get(k)}
+        if removed or changed:
+            changes[Path(name).stem] = (removed, allowed, changed)
+    if not changes:
+        return
+    for folder in ("templates", "sections"):
+        for path in sorted((tree / folder).rglob("*.json")):
+            rel = path.relative_to(tree).as_posix()
+            if rel in files or path.is_symlink():
+                continue
+            try:
+                data = theme_template.resolve_parent(tree, rel, theme_json.loads(path.read_text(encoding="utf-8")))
+                sections = theme_template.check_order(data, "sections", "order", "template")
+            except ValueError as exc:
+                print(f"[WARN] Cannot inspect {rel}: {exc}", file=sys.stderr)
+                continue
+            for sid, section in sections.items():
+                kind = section["type"]
+                if kind not in changes:
+                    continue
+                removed, allowed, changed = changes[kind]
+                location = f"{rel}.sections.{sid} ({kind})"
+                if changed:
+                    print(f"[WARN] {location} review setting IDs/types/defaults: {sorted(changed)}", file=sys.stderr)
+                for bid, block in section.get("blocks", {}).items():
+                    tag = block["type"]
+                    if tag.startswith("shopify://apps/"):
+                        tag = "@app"
+                    if tag in removed and (tag == "@app" or "@theme" not in allowed):
+                        yield f"{location}.blocks.{bid} type {tag!r} removed"
+                    elif "@theme" in removed and tag not in allowed and tag != "@app":
+                        print(f"[WARN] {location} review theme block {tag}", file=sys.stderr)
+
+
 def verify(root, tree, files, args):
     patterns, forbid_stylesheet = load_policy(root, tree)
     errors = []
@@ -253,6 +324,7 @@ def verify(root, tree, files, args):
         options = ["--cached"] if args.staged else ["--cached", "--others", "--exclude-standard"]
         templates = git_paths(root, "ls-files", *options, "-z", "--", "templates/*.json", "sections/*.json")
         errors.extend(theme_template.deleted_references(tree, files, templates))
+    errors.extend(schema_regressions(root, tree, files, args.base or "HEAD"))
     for message in errors:
         print("[FAIL]", message, file=sys.stderr)
     tests = 0 if args.skip_tests else run_node_tests(tree)

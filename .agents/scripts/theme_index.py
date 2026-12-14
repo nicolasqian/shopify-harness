@@ -13,7 +13,7 @@ import theme_json
 from theme_template import WRAPPERS, resolve_parent
 
 DIRS = ("layout", "templates", "sections", "blocks", "snippets", "assets")
-VERSION = 2
+VERSION = 3
 IGNORE = re.compile(r"{%-?\s*(comment|raw|schema)\s*-?%}.*?{%-?\s*end\1\s*-?%}", re.S)
 TAG = re.compile(r"{%-?\s*(.*?)\s*-?%}", re.S)
 CALL = re.compile(r"""(render|include|sections?|layout)\s+(['"])([\w.-]+)\2""")
@@ -51,7 +51,27 @@ def fingerprint(root, names):
     return digest.hexdigest()
 
 
-def code_refs(name, text, files, warnings):
+PARAM = re.compile(r"{{-?\s*(\w+)\s*\|\s*(?:asset_url|asset_img_url)\b")
+ARG = re.compile(r"""(['"])(?:\\.|(?!\1).)*\1|,\s*(\w+)\s*:\s*(?:(['"])([\w .@+-]+)\3(?=\s*(?:,|$)))?""")
+
+
+def asset_params(root, names):
+    params = {}
+    for name in names:
+        if not name.startswith("snippets/") or not name.endswith(".liquid"):
+            continue
+        try:
+            text = IGNORE.sub("", (root / name).read_text(encoding="utf-8"))
+        except (OSError, UnicodeError):
+            continue  # The main pass reports unreadable sources.
+        keys = set(PARAM.findall(text))
+        if keys:
+            shadowed = set(re.findall(r"\b(?:assign|capture|for)\s+(\w+)\b", text))
+            params[name] = (keys, shadowed)
+    return params
+
+
+def code_refs(name, text, files, warnings, params):
     refs = set()
     text = IGNORE.sub("", text)
     layout = "theme" if name.startswith("templates/") else None
@@ -63,7 +83,20 @@ def code_refs(name, text, files, warnings):
             call = CALL.match(statement)
             block = BLOCK.match(statement)
             if call:
-                refs.add(TARGET[call[1]].format(call[3]))
+                target = TARGET[call[1]].format(call[3])
+                refs.add(target)
+                # Bind literal arguments on the caller, never on a shared snippet.
+                if target in params:
+                    keys, shadowed = params[target]
+                    for arg in ARG.finditer(statement[call.end():]):
+                        key = arg[2]
+                        if key not in keys:
+                            continue
+                        if key in shadowed or not arg[4]:
+                            warnings.add(f"{name}: unresolved asset argument {target} {key}")
+                            continue
+                        asset = "assets/" + arg[4]
+                        refs.add(asset + ".liquid" if asset not in files and asset + ".liquid" in files else asset)
                 if call[1] == "layout":
                     layout = None
             elif statement == "layout none":
@@ -128,6 +161,7 @@ def build(root, names=None):
     files = set(names)
     edges, inactive, instances, warnings = {}, {}, [], set()
     parents = {}
+    params = asset_params(root, names)
     for name in names:
         if not readable(name):
             continue
@@ -140,7 +174,7 @@ def build(root, names=None):
                         live.add(key)
             else:
                 text = (root / name).read_text(encoding="utf-8")
-                refs = live = code_refs(name, text, files, warnings)
+                refs = live = code_refs(name, text, files, warnings, params)
         except (ValueError, TypeError, OSError) as exc:
             warnings.add(f"{name}: {exc}")
         if refs:

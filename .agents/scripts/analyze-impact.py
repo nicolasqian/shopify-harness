@@ -54,7 +54,10 @@ def recommend(index, active, changed, affected, routes):
     multi = {t for (t, _), n in repeated.items() if n > 1}
     mixed = {i["template"] for i in relevant if i["disabled"]}
     covered, examples = set(), []
-    for path in sorted(active, key=lambda t: (t not in changed, t not in multi, t not in mixed, t)):
+    populated = {i["template"] for i in index["instances"] if not i["disabled"]}
+    for path in sorted(active, key=lambda t: (t not in changed, t not in populated,
+                                               t not in multi, t not in mixed,
+                                               Path(t).name.count(".") > 1, t)):
         traits = [Path(path).name.split(".")[0]]
         if path in multi:
             traits.append("多实例")
@@ -104,11 +107,46 @@ def analyze(before, after, names):
                 warnings=sorted(set(before["warnings"] + after["warnings"])))
 
 
+def verification(result, args):
+    names = result["changed"]
+    if not names:
+        return []
+    checks = []
+    command = ["python3", ".agents/scripts/verify-changes.py"]
+    if args.staged:
+        command.append("--staged")
+    elif args.base:
+        command.extend(["--base", result["base"]])
+    if any(n.endswith(".liquid") for n in names) or result["callers"] or result["missing_after"]:
+        command.append("--theme-check")
+    checks.append(dict(kind="local", command=command, status="pending"))
+
+    def review(reason, targets):
+        if targets:
+            checks.append(dict(kind="review", reason=reason, targets=targets, status="pending"))
+
+    review("核对存量设置、默认值、禁用实例与编辑器重载",
+           [n for n in names if n.startswith(("sections/", "blocks/", "templates/"))])
+    review("检查断点、首帧和样式加载顺序", [n for n in names if ".css" in n])
+    review("检查首次交互、重复初始化和事件解绑",
+           [n for n in names if n.endswith((".js", ".mjs", ".js.liquid"))])
+    review("核对条件分支、共享页面和非目标消费者",
+           [n for n in names if n.startswith("layout/") or n in result["examples_by_change"]])
+    review("核查变体、价格、库存和购物车状态，写操作另核授权",
+           [n for n in names if any(x in n.lower() for x in ("variant", "cart", "product-form"))])
+    review("静态证据不完整，人工追踪引用", sorted(set(result["outside_index"] + result["missing_after"]
+           + [n for n in names if n.startswith(("assets/", "snippets/", "sections/", "blocks/"))
+              and n not in result["examples_by_change"]])))
+    review("按模板核实实际分配和预览", [r["template"] for r in result["recommendations"]])
+    return checks
+
+
 def main():
     cli = ti.parser(__doc__)
     group = cli.add_mutually_exclusive_group()
     group.add_argument("--base", help="与指定版本和 HEAD 的共同祖先比较")
     group.add_argument("--staged", action="store_true", help="仅分析暂存区")
+    cli.add_argument("--plan", action="store_true", help="列出待执行验证，不运行命令")
     args = cli.parse_args()
     root = ti.theme_root(args)
     revision, names = changes(root, args)
@@ -117,6 +155,14 @@ def main():
     after = (snapshot(root) if args.staged else ti.build(root)) if names else empty
     result = analyze(before, after, names)
     result.update(base=revision, staged=args.staged)
+    if args.plan:
+        result["verification"] = verification(result, args)
+        if not args.json:
+            for check in result["verification"]:
+                if "command" in check:
+                    print("待执行", " ".join(check["command"]))
+                else:
+                    ti.show(check["reason"], check["targets"], 5)
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
         return

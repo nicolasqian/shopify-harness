@@ -170,3 +170,34 @@ EcoFlow 版自动安装自己的策略。已获授权的例外可分别使用 `-
 - `manifest.txt` 管理公共主题规则、脚本和技能；`profiles/ecoflow/manifest.txt` 追加专属文件，支持“主题目标路径 => harness 源路径”。根 `AGENTS.md` 供本仓库维护者使用。
 - 主题自己的项目地图、测试、店铺配置和原始性能报告在主题中维护。公共性能测量方法和 EcoFlow 案例分别分发。
 - 提交前在 harness 根目录运行 `python3 -m unittest discover -s tests -v`。回归测试使用临时 Git 主题。要在本地运行完整套件，请确保 Node.js 和 Shopify CLI 都在 PATH 中。缺少其中一项时，对应测试会显示为跳过。
+
+## 跨项目试点与迁移
+
+品牌由 `--profile generic|ecoflow` 决定，文件管理方式由 `--mode local|team` 决定。`sync-to-theme.py` 与 `check-themes.py` 均接受以上参数。省略模式沿用旧行为，EcoFlow 默认 local，generic 默认 team。generic 请显式传目标目录。只在 EcoFlow 使用 `--store`。
+
+| 组合 | 安装者管理的文件 | 基线 |
+|---|---|---|
+| generic local | 仅公共清单，目标须忽略所有受管路径 | .tmp/shopify-harness-generic.json |
+| generic team | 公共清单，可与团队共享 | .agents/shopify-harness.lock.json |
+| ecoflow local | 公共清单、品牌入口与站点配置，须忽略 | .tmp/shopify-harness-sync.json |
+| ecoflow team | 两份清单均由团队纳入版本控制，包括根说明和策略 | .agents/shopify-harness.lock.json |
+
+新项目先预检。已有安装请保留原参数，工具拒绝在原地混用基线。团队模式检查目标忽略规则及待提交文件，把全部受管文件和基线一起纳入版本控制。generic 保留已有团队规则，需在根 AGENTS.md 引用公共入口。以下命令从 Harness 根目录运行。
+
+```sh
+python3 sync-to-theme.py --profile generic --mode team --dry-run ../my-theme
+python3 sync-to-theme.py --profile generic --mode team ../my-theme
+python3 check-themes.py --profile generic --mode team ../my-theme
+python3 .agents/scripts/discover-theme.py --root ../my-theme --doctor --json
+python3 .agents/scripts/analyze-impact.py --root ../my-theme --plan
+```
+
+同步状态 current 只比较分发版本。doctor 另查本地受管文件摘要、Git 忽略、公共入口、测试环境、站点配置路径与模板可达性。错误退出 1，提示退出 0。普通发现与检查均不写入主题。地图列出默认模板与布局的静态依赖、技术栈线索、脚本名、测试、共享调用数量及待核实项。需要保留时将 JSON 输出到主题外，按当前分支重建。仅将业务约束和已核实的入口维护在目标项目 docs/project-map.md，避免跨站复制项目地图。
+
+资源索引会追踪直接传给 snippet 的命名字面量及其直接 asset_url 或 asset_img_url 输出。复杂表达式、转发和跨层变量仍需人工追踪。市场模板提取默认合并父级，使用 --raw 仅看子模板显式配置。变更 section schema 后校验会检查未改 JSON 实例中被删除的直接 block 类型，设置 ID、类型和默认值变化提示人工复核。动态主题 block、嵌套设置和实际外观仍要另验。
+
+影响分析的 --plan 可以结合 --base 或 --staged，输出的是待执行命令和风险提示。命令在目标主题根目录执行，不自动触发测试或页面操作。静态候选仍需核对 Liquid 分支及店铺模板分配。
+
+### 维护流程
+
+从试点问题提取最小失败场景。在 tests/test_portability.py 补上不同组件名、参数名和无品牌配置的回归，先确认可复现，再修改公共脚本。品牌约定放到 profiles/ecoflow，站点差异只改对应 stores 文件。先运行全套测试和目标项目 dry-run，再同步试点。同步后核对 doctor、代表性引用及验证计划，记录仍需人工确认的行为。通过后才在其他获授权项目逐一预检和推广。新增分发文件必须加入对应 manifest。

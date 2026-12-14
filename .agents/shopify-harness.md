@@ -14,6 +14,9 @@
 
 ## 工具与验收
 
+- 首次接入或怀疑入口过期时用 `python3 .agents/scripts/discover-theme.py --doctor` 核对本地安装并按需生成项目地图。框架特征、静态可达性和站点提示仅用于定位。没有引用证据时检查动态加载。保留项目团队维护的业务说明。
+- 需要验证计划时用 `python3 .agents/scripts/analyze-impact.py --plan`，可组合 `--json`、`--staged` 或 `--base REV`。逐项执行适用检查，记录通过、失败及待验原因。计划本身不执行测试或授予权限。
+
 - 跨文件改动前可运行 `python3 .agents/scripts/find-usages.py <组件类型或相对路径>` 查看实例、调用方和依赖。需要全局概览时运行 `python3 .agents/scripts/build-theme-index.py`。改动后用 `python3 .agents/scripts/analyze-impact.py` 选择回归模板，支持 `--staged` 或 `--base REV`。静态引用不能证明页面实际生效，结合模板分配、动态引用和预览核实。
 - 主题变更后在主题根目录运行 `python3 .agents/scripts/verify-changes.py`。提交前检查支持 `--staged`，Liquid 及跨文件依赖检查使用 `--theme-check`。并运行团队针对受影响功能维护的测试。
 - [组件迁移](skills/section-port/SKILL.md)用于跨主题搬运指定实例及依赖。[性能优化](skills/shopify-performance/SKILL.md)用于分析或优化目标页面。[页面验收](skills/shopify-page-review/SKILL.md)用于验证已确认的页面样式或功能。[故障排查](skills/shopify-debug/SKILL.md)用于复现异常、定位根因及按需修复。需要提交说明时使用[提交信息技能](skills/shopify-commit-message/SKILL.md)。

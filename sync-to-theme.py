@@ -12,6 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 STATE = ".tmp/shopify-harness-sync.json"
+GENERIC_LOCAL = ".tmp/shopify-harness-generic.json"
 TEAM_STATE = ".agents/shopify-harness.lock.json"
 STORE = ".agents/shopify-harness-store.json"
 STORES = "profiles/ecoflow/stores"
@@ -61,7 +62,7 @@ def sources_for(profile):
     for manifest in manifests:
         for line in manifest.read_text(encoding="utf-8").splitlines():
             dest, separator, source = line.partition(" => ")
-            if dest in sources or dest in (STATE, TEAM_STATE):
+            if dest in sources or dest in (STATE, GENERIC_LOCAL, TEAM_STATE):
                 raise ValueError(f"清单包含重复或保留路径 {dest}")
             sources[dest] = checked_path(ROOT, source if separator else dest)
     if not sources:
@@ -104,21 +105,26 @@ def select_store(theme, requested, previous):
     return name, source
 
 
-def sync(theme, dry_run, profile, report=False, store=None):
-    local = profile == "ecoflow"
-    state_name = STATE if local else TEAM_STATE
-    other_state = TEAM_STATE if local else STATE
-    if (theme / other_state).is_file():
-        raise ValueError(f"此主题已有另一种安装模式的基线 {other_state}，请沿用原模式")
+def sync(theme, dry_run, profile, report=False, store=None, mode=None):
+    branded = profile == "ecoflow"
+    mode = mode or ("local" if branded else "team")
+    local = mode == "local"
+    state_name = (STATE if branded else GENERIC_LOCAL) if local else TEAM_STATE
+    for other_state in (STATE, GENERIC_LOCAL, TEAM_STATE):
+        if other_state != state_name and (theme / other_state).is_file():
+            raise ValueError(f"此主题已有另一种安装模式的基线 {other_state}，请沿用原模式")
     state = checked_path(theme, state_name)
     previous = json.loads(state.read_text()) if state.exists() else {}
     if not isinstance(previous, dict) or not all(isinstance(v, str) for v in previous.values()):
         raise ValueError(f"同步记录格式异常 {state}")
     sources = sources_for(profile)
-    if local:
+    if not local and previous and (STORE in previous) != branded:
+        raise ValueError("团队基线与 profile 不一致，请沿用原 profile")
+    if branded:
         store, sources[STORE] = select_store(theme, store, previous)
         if not report:
             print(f"EcoFlow 站点配置 {store}")
+    if local:
         # check-ignore 同时排除已跟踪文件，沿用 EcoFlow 各分支的忽略范围。
         ignored = subprocess.run(
             ["git", "-C", str(theme), "check-ignore", "-z", "--stdin"],
@@ -153,7 +159,7 @@ def sync(theme, dry_run, profile, report=False, store=None):
     if report:
         status = ("blocked" if conflicts else "install" if not state.exists()
                   else "update" if pending or current != previous else "current")
-        print(json.dumps(dict(status=status, store=store, pending=[name for name, _, _ in pending],
+        print(json.dumps(dict(status=status, mode=mode, store=store, pending=[name for name, _, _ in pending],
                               conflicts=conflicts, baseline_changed=current != previous)))
         return
     if conflicts:
@@ -182,6 +188,7 @@ def main():
     parser.add_argument("--profile", choices=("ecoflow", "generic"), default="ecoflow",
                         help="ecoflow 使用已有的 Git 忽略约定（默认），generic 允许提交共享文件")
     parser.add_argument("--json", action="store_true", help="只读预检并输出 JSON，冲突状态见 status 字段")
+    parser.add_argument("--mode", choices=("local", "team"), help="本地忽略或团队共享")
     parser.add_argument("--store", help="本地 EcoFlow 站点配置名，默认按主题目录选择")
     args = parser.parse_args()
     if args.store is not None and (args.profile != "ecoflow" or not args.store):
@@ -193,7 +200,7 @@ def main():
     fd = os.open(theme, os.O_RDONLY)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        sync(theme, args.dry_run or args.json, args.profile, args.json, args.store)
+        sync(theme, args.dry_run or args.json, args.profile, args.json, args.store, args.mode)
     finally:
         os.close(fd)
 

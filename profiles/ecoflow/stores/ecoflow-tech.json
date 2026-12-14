@@ -1,13 +1,11 @@
 {
   "store": "ecoflow-tech",
   "market": "US",
-  "references": [
-    "docs/lcp-optimization-reference.md",
-    "docs/lcp-loading-map.md"
-  ],
   "entrypoints": [
     "snippets/pdp-lcp-image-preload.liquid",
-    "snippets/home-lcp-image-preload-resolver.liquid"
+    "templates/index.json",
+    "sections/hp-slideshow-home.liquid",
+    "layout/theme.liquid"
   ],
   "tests": [
     "tests/ef-section-pdf-vote.test.cjs"
