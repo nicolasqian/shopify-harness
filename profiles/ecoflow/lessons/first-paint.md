@@ -14,7 +14,7 @@
 ## 全站阻塞样式拆解与 2026-11 黑五专项
 
 - 当时的 EcoFlow 样本观察到渲染阻塞的 `compiled_assets/styles.css` 与 HTTP 103 Early Hints。拆解时发现 `product-card-carousel` 的覆盖规则也被首页 `hp-senario-cards` 使用，需要在对应的共享或首屏样式中保留。复查其他页面时，按其实际渲染树、响应头和样式依赖判断。[Shopify 样式按页分发说明](https://shopify.dev/changelog/posts/automatic-css-subsetting-for-stylesheet-tags)
-- `{% render 'snippet' %}` 会隔离父级 `section` 上下文：切勿在 snippet 内部直接写 `section.index` 判断首屏同步加载，必须由调用方显式传入 `section_index: section.index`（已在 `/pages/subscribe` 的 `custom-modal-section-assets.liquid` 验证）。
-- 原 `{% stylesheet %}` 中含相对路径 `url(../assets/...)` 的规则，迁移为外链 `assets/*.css` 时与原编译包处于同级路径可正常解析；若改为内联 `<style>` 则会按页面路径解析导致图片 404，含相对 `url(...)` 的样式必须外链化。
-- 判断 `section.index` 的首屏同步条件时，避免把 `or` 和 `and` 混写在同一行，统一使用 `{%- liquid -%}` 显式赋值布尔变量（Liquid 按从右向左结合求值）。
-- Shopify 预览模式（`preview_theme_id` / preview cookie）会额外增加约 `54–93 KB` HTML 传输体积、注入 Preview Bar（推高 TBT），且 Cloudflare 边缘 `103 Early Hints` 仍按线上正式主题缓存。预览链接仅适合验证功能、DOM、请求消除，真实 FCP / LCP / TBT 收益须在发布后的正式 URL 复测确认。
+- `/pages/subscribe` 的 `custom-modal-section-assets.liquid` 通过 `section_index` 入参选择加载方式。沿用该接口时逐层核对调用方是否传值。[render](https://shopify.dev/docs/api/liquid/tags/render) 隔离调用方创建的局部变量，section 内的 snippet 仍可访问 `section` 对象。[section.index](https://shopify.dev/docs/api/liquid/objects/section) 从各自位置的 1 开始，在编辑器、静态 section 和 Section Rendering API 中会返回 `nil`。先单独处理编辑器，再核对无索引时的加载方式。
+- 迁出 `{% stylesheet %}` 时核对相对 `url(../assets/...)` 的解析基准。内联后会按文档基准地址解析，曾出现 404。保留可正确解析的外链 CSS，或显式生成资产 URL 后核对实际请求。
+- 首屏同步条件混合 `or` 和 `and` 时按 Liquid 从右向左的求值顺序核对。复杂判断可用 `{% liquid %}` 分支显式设置布尔值。
+- 这批预览样本中，预览工具栏及注入内容使 HTML 传输增加约 54–93 KB，TBT 上升，103 Early Hints 还受正式主题缓存影响。后续按实际响应复核。预览可看功能、DOM、请求和相对变化，正式站收益在发布后复测。

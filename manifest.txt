@@ -12,6 +12,7 @@
 .agents/skills/shopify-debug/SKILL.md
 .agents/skills/shopify-page-review/SKILL.md
 .agents/skills/shopify-performance/SKILL.md
+.agents/skills/shopify-performance/references/diagnosis.md
 .agents/skills/shopify-performance/references/measurement.md
 .agents/skills/shopify-performance/references/site-analysis.md
 .agents/scripts/discover-theme.py

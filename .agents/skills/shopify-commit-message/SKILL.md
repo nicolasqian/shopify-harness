@@ -1,59 +1,22 @@
 ---
 name: shopify-commit-message
-description: Write a short English Conventional Commit message from the current repository changes. Use when the user asks for a Git commit message, commit title, or concise summary suitable for committing this Shopify theme's staged or unstaged changes.
+description: 根据 Shopify 主题的 Git 差异生成英文 Conventional Commit 标题或提交说明。仅写文案，不执行提交。
 ---
 
-# Conventional Commit Message
+# Shopify 主题提交说明
 
-Inspect the current Git changes and return a concise English commit message that follows the Conventional Commits format.
+仅生成文案时只读，不暂存、提交或推送。用户指定范围、语言或格式时按其要求。默认使用本主题的英文 Conventional Commits 约定。
 
-## Workflow
+## 确定证据范围
 
-1. Inspect `git status --short`.
-2. If staged changes exist, analyze only the staged diff; otherwise analyze the unstaged diff and relevant untracked files.
-3. Read recent commit subjects when useful, but use the Conventional Commits format as the governing standard.
-4. Identify the primary intent of the change and choose the most specific valid type.
-5. Group the changed behavior by intent. Keep closely related changes in the subject; use body lines only when the commit contains materially different changes that would be unclear in one line.
-6. Start with a commit subject in this form:
+- 在目标仓库查看 `git status --short`。用户未指定范围时，有暂存内容就只读 `git diff --cached`，包括同一文件只暂存一部分的情况。
+- 没有暂存内容时查看 `git diff`，另核对相关未跟踪文件。先看文件名，按需读安全的文本，避开密钥、凭据和二进制内容。
+- 仅描述差异能证明的行为。范围内没有改动时返回 `No changes to commit.`。读取失败或无法判断用途时说明缺口。
 
-   ```text
-   <type>[optional scope][!]: <imperative description>
-   ```
+## 默认输出
 
-## Commit Rules
+只返回可直接粘贴的纯文本，不加引号、代码围栏或解释。通常只写一行英文祈使句，格式为 `type(scope)!: description`，其中 `(scope)` 和 `!` 可选。整行尽量不超过 72 字符，末尾不加句号。
 
-- Use lowercase types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`.
-- Use a short lowercase scope when it clarifies the affected area, such as `header`, `product`, `locales`, or `theme`.
-- Use `feat` for a user-visible capability, `fix` for a bug correction, `docs` for documentation-only changes, and `chore` for maintenance or configuration changes.
-- Use `!` after the type or scope only when the change intentionally breaks an existing contract, such as a public interface or Shopify setting/schema compatibility.
-- Write an imperative, specific, grammatically complete description; omit a trailing period and avoid vague text such as `update files`.
-- Keep the complete subject to 72 characters or fewer where possible.
-- Prefer a single subject line when all changes serve one coherent intent.
-- For materially different changes in the same commit, write one subject for the overall intent, then add a blank line and concise `- ` body lines describing each distinct change. Do not create multiple Conventional Commit subjects.
-- Keep every subject and body line on one physical line. Never insert a backslash to represent a line break or wrap in the middle of a phrase or word.
-- Before returning the message, check spelling and grammar. Make sure every word is complete and every line reads naturally in English.
+类型从 `feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert` 中选最符合主旨的一项。范围有助于定位时用小写，如 `fix(product): preserve the selected variant on refresh`。仅在有意破坏接口或设置兼容性时用 `!`。
 
-## Output and Safety
-
-- Return only the plain-text commit message, with no Markdown fences, quotation marks, or explanation.
-- Normally return exactly one subject line. Add a body only when there are materially different changes worth calling out.
-- Do not stage files, create a commit, or modify the working tree.
-- If there are no changes, return `No changes to commit.`
-
-## Examples
-
-```text
-feat(cart): add quantity selector
-fix(product): preserve selected variant on refresh
-docs: clarify theme validation rules
-chore: ignore local Codex files
-```
-
-For a commit with distinct changes:
-
-```text
-fix(nav): correct navigation destinations
-
-- route the service and contact links to the contact page
-- preserve external link behavior in the mobile menu
-```
+多项独立变化无法用标题说清时，保留一个总标题，空一行后用 `- ` 逐条说明。每条完整占一行，使用真实换行。
