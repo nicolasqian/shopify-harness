@@ -1,7 +1,22 @@
 {
   "store": "ecoflow-sa",
+  "market": "ZA",
+  "instructions": "南非站首页先核对 index.json 和市场覆盖模板，当前首个启用区块为 hp-slideshow。当前分支未找到 home-lcp-image-preload-resolver 的静态调用，判断预加载是否生效时核对实际输出和网络请求。默认商品页的 main 使用 product-template，product-atb-top 已禁用。定位 PDP Slideshow 的 UTB 变体可用 product.1000w-alternator-charger.json 配合 --include-variants。package.json 的 sync 启用主题编辑器同步且未指定店铺，使用前核对目标。",
+  "references": [
+    "readme.md",
+    "package.json"
+  ],
   "entrypoints": [
-    "snippets/home-lcp-image-preload-resolver.liquid"
+    "templates/index.json",
+    "templates/index.context.7b5a3eb3-b6dc-40c1-b1c6-e3e11b5e0249.json",
+    "sections/hp-slideshow.liquid",
+    "snippets/home-lcp-image-preload-resolver.liquid",
+    "snippets/home-lcp-image-preload.liquid",
+    "templates/product.json",
+    "sections/product-template.liquid",
+    "sections/sticky-product-bar.liquid",
+    "templates/product.1000w-alternator-charger.json",
+    "sections/pdp-slideshow-utb.liquid"
   ],
   "extra_variants": {
     "pdp slideshow": [

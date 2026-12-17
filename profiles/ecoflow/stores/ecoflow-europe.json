@@ -1,0 +1,13 @@
+{
+  "store": "ecoflow-europe",
+  "market": "EU",
+  "instructions": "沿用现有 section、snippet 和本地化方式，新增翻译键时同步相关 locale。未经明确要求，不新增设置 info，不更名或移除已有设置 ID、block 类型、预设和默认值，不修改 config/settings_data.json。保持渐进增强、无障碍、响应式和 SEO，新增外部资源须先获批准。避免批量格式化旧文件或改动无关生成文件和第三方资产。主题代码变更后运行 Shopify Theme Check，完整输出存入临时文件，仅报告退出码、问题数和相关发现，区分新增与存量问题，未完成时明确说明。视觉改动用 npm run start 验证桌面、移动端、键盘及控制台。按 package.json 核实可用脚本，报告改动文件、实际命令和结果，清理临时文件。未经明确确认，不执行 npm 或 Shopify CLI 的主题拉取、推送、发布、删除，不覆盖生产数据或移除已有功能。",
+  "entrypoints": [
+    "templates/index.json",
+    "sections/hp-slideshow-home.liquid",
+    "templates/product.json",
+    "sections/product-atb-top.liquid",
+    "templates/product.bkw-stream-5000.json",
+    "sections/pdp-slideshow-new.liquid"
+  ]
+}

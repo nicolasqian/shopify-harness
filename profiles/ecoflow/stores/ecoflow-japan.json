@@ -1,15 +1,32 @@
 {
   "store": "ecoflow-japan",
-  "instructions": "开始任务前先读取 docs/project-map.md 中的日本站约定。开发阶段仅在用户明确要求时运行 Lighthouse、PSI 或批量性能采样。不得自行启动开发服务器、拉取、推送或发布主题。",
-  "references": ["docs/project-map.md"],
+  "market": "JP",
+  "instructions": "先读取 docs/project-map.md 中的日本站约定。项目地图与当前 Harness 的开发、验收或校验流程有差异时，按 .agents/shopify-harness.md 和对应技能执行，保留本站授权限制。开发阶段仅在用户明确要求时运行 Lighthouse、PSI 或批量性能采样。不得自行启动开发服务器、拉取、推送或发布主题。首页预加载只读核对用 npm run check:lcp-preload。按改动范围单独运行 scripts/ 下的相关测试，verify-changes.py 不会自动执行这些脚本。",
+  "references": [
+    "docs/project-map.md",
+    "docs/deals-performance-handoff.md",
+    "docs/deals-performance-todo.md"
+  ],
   "tests": [
     "scripts/home-critical-autoplay.test.mjs",
     "scripts/home-inp-deferral.test.mjs",
-    "scripts/sync-home-lcp-preload.test.mjs"
+    "scripts/sync-home-lcp-preload.test.mjs",
+    "scripts/check-cust-product-template.mjs",
+    "scripts/test-cust-product-benefits.mjs",
+    "scripts/test-cust-product-cart.mjs",
+    "scripts/test-cust-product-gallery-discount.mjs",
+    "scripts/test-cust-product-paidy-loading.mjs",
+    "scripts/test-cust-product-runtime.mjs",
+    "scripts/test-cust-product-styles.mjs"
   ],
   "entrypoints": [
+    "templates/index.json",
+    "templates/index.context.jp.json",
     "snippets/is-home-lcp-slideshow.liquid",
-    "snippets/home-lcp-preload-links.liquid"
+    "snippets/home-lcp-preload-links.liquid",
+    "templates/page.2026-deals-page.json",
+    "templates/product.cust-product.json",
+    "sections/cust-product-template.liquid"
   ],
   "extra_variants": {
     "pdp slideshow": [

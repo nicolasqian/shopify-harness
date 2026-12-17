@@ -1,0 +1,3 @@
+.codex/config.toml => agents/codex/config.toml
+.codex/agents/developer.toml => agents/codex/developer.toml
+.codex/agents/reviewer.toml => agents/codex/reviewer.toml

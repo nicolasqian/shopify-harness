@@ -40,6 +40,27 @@ python3 .agents/skills/section-port/scripts/extract_section.py templates/index.j
 python3 .agents/scripts/verify-changes.py
 ```
 
+## 可选安装 Codex 多 Agent 协作
+
+首次启用时给原命令加 `--agents codex`，沿用项目已有的 `--profile`、`--mode` 和站点选择。下面以单个 EcoFlow 主题为例。先看只读预检，确认目标和差异后再安装，最后用原命令复查。
+
+```sh
+./check-themes.py --agents codex --verbose ../ecoflow-tech
+./sync-to-theme.py --agents codex --dry-run ../ecoflow-tech
+./sync-to-theme.py --agents codex ../ecoflow-tech
+./check-themes.py ../ecoflow-tech
+```
+
+通用版可先运行 `./sync-to-theme.py --profile generic --agents codex --json ../my-theme`。单主题 `--json` 也是只读预检。安装时去掉 `--json`。未启用的主题继续使用原清单。单独存在的本地配置不会触发安装。
+
+**启用后请用新版同步器继续执行原命令。** 新版脚本根据基线中三个受管 TOML 的摘要保留模块，检查和升级时可以省略 `--agents codex`。请勿混用不支持该选项的旧版同步器，它可能把入口还原为基础规则，并从基线中移除 `.codex/` 文件摘要。
+
+- [协作规则](agents/workflow.md)追加到 EcoFlow 的根 `AGENTS.md`。通用版追加到 `.agents/shopify-harness.md`，保留团队根入口，须按上文引用公共规则。
+- 主线程担任架构师，使用 `.codex/config.toml`。两个原生子角色由 `.codex/agents/developer.toml` 和 `reviewer.toml` 定义。三者模型均为 `gpt-6.3-astra`，推理强度依次为 `high`、`high`、`xhigh`。最多并发两个子线程。普通任务默认单线程，复杂任务先只读评审方案，再由唯一开发者实施，停写后交全新审查员终审。角色不可用时明确报告。
+- 模块不增加操作权限。原有保护路径、第三方授权、只读任务和发布限制都继续生效。local 模式要求新增路径被 Git 忽略且未跟踪。team 模式要求受管文件及基线可共享，需将三个 TOML 一起纳入版本控制。脚本不改忽略规则。
+- 首次启用时，若缺少 `docs/experiments.md`，会把[空模板](agents/templates/experiments.md)纳入同轮预检和创建。该文件由主题维护，不记入基线。已有记录原样保留，之后删除也不会补建。
+- 配置冲突会在写入前阻止整次安装。请按下方的“更新与冲突处理”核对生成结果，保留本地定制并确认合并方案。若目标已与生成结果一致，可仅更新基线，此时预检会显示 `pending` 为空且 `baseline_changed` 为 `true`。
+
 ## 组件定位与变更影响
 
 在已接入的主题根目录执行下列命令。只想了解某个组件时可直接查询，脚本会按需建索引。
@@ -128,13 +149,18 @@ EcoFlow 主题中原有的 `.agents/skills/shopify-performance/references/ecoflo
 
 使用团队选定的 harness 版本，在同一模式下先运行 `--dry-run`，再正式同步。通用版把内容摘要和执行权限保存到可随仓库提交的 lock 文件，EcoFlow 版将其留在工作区。只读预览会检查整份清单。目标副本已被本地编辑或删除、首次接入时遇到不同内容，都会在复制前报告冲突。相同版本重复安装应显示需要复制 0 项。
 
-发生冲突时按输出的**源文件**和**目标路径**比较差异。例如 EcoFlow 的根入口：
+启用 Codex 时，请将本地文件与同步器生成的内容比较，避免把以下自动生成的差异误判为本地修改。
+
+- EcoFlow 在 `profiles/ecoflow/AGENTS.md` 后追加 [协作规则](agents/workflow.md)。通用版在 `.agents/shopify-harness.md` 后追加同一段规则，并将实验记录链接改为 `../docs/experiments.md`。
+- [角色模板](agents/codex)中的 `{{prefix}}` 会替换为站点前缀。角色描述在 `ecoflow-tech` 以 `EcoFlow US Shopify` 开头，其他 EcoFlow 站点以 `EcoFlow Shopify` 开头，通用版以 `Shopify` 开头。
+
+未启用 Codex 时可直接比较源文件和目标路径。例如在 Harness 根目录核对 EcoFlow 入口。
 
 ```sh
 git diff --no-index -- profiles/ecoflow/AGENTS.md ../ecoflow-tech/AGENTS.md
 ```
 
-先保留本地定制，再把公共改进或 EcoFlow 专属改进合并到对应来源。对没有基线的旧工作区，确认合并结果后，使冲突项两端内容和执行位一致，再重跑原命令。同步中断后可用原命令重试。移出清单的旧文件保留在主题中，由主题团队决定是否清理。
+先保留本地定制，再把公共改进或 EcoFlow 专属改进合并到对应来源。对没有基线的旧工作区，确认合并结果后，使目标内容和执行位与预期生成结果一致，再重跑原命令。同步中断后可用原命令重试。移出清单的旧文件保留在主题中，由主题团队决定是否清理。
 
 ## 校验范围
 
@@ -167,7 +193,7 @@ EcoFlow 版自动安装自己的策略。已获授权的例外可分别使用 `-
 
 调整规则或技能后，可用 [代理行为评估](evals/README.md) 比较同一组任务在不同版本下的回答。评估只在 Harness 中维护，不随主题分发。
 
-- `manifest.txt` 管理公共主题规则、脚本和技能；`profiles/ecoflow/manifest.txt` 追加专属文件，支持“主题目标路径 => harness 源路径”。根 `AGENTS.md` 供本仓库维护者使用。
+- `manifest.txt` 管理公共主题规则、脚本和技能，`profiles/ecoflow/manifest.txt` 追加专属文件，`agents/manifest.txt` 列出可选的 Codex 配置。清单支持“主题目标路径 => harness 源路径”。根 `AGENTS.md` 供本仓库维护者使用。
 - 主题自己的项目地图、测试、店铺配置和原始性能报告在主题中维护。公共性能测量方法和 EcoFlow 案例分别分发。
 - 提交前在 harness 根目录运行 `python3 -m unittest discover -s tests -v`。回归测试使用临时 Git 主题。要在本地运行完整套件，请确保 Node.js 和 Shopify CLI 都在 PATH 中。缺少其中一项时，对应测试会显示为跳过。
 
